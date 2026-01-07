@@ -1,0 +1,289 @@
+<!-- Loading Overlay -->
+@if (!dashboardService.initialDataLoaded()) {
+  <div class="loading-overlay">
+    <div class="loading-content">
+      <div class="spinner"></div>
+      <h1>Loading AI Dashboard</h1>
+      <p>Fetching today's statistics...</p>
+    </div>
+  </div>
+}
+
+<!-- Main Dashboard -->
+<div class="dashboard" [class.loading]="!dashboardService.initialDataLoaded()">
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <div class="ai-calls">
+        <span class="label">AI CALLS</span>
+        <span class="value">{{ dashboardService.totalCalls() | number }}</span>
+        <span class="sublabel">Today</span>
+      </div>
+      <div class="status-panel">
+        <div class="status-indicator">
+          <span class="status-dot" [class]="dashboardService.connectionStatus()"></span>
+          <span class="status-text">
+            @switch (dashboardService.connectionStatus()) {
+              @case ('connected') { Live }
+              @case ('mock') { Mock Data }
+              @case ('connecting') { Connecting... }
+              @case ('reconnecting') { Reconnecting... }
+              @default { Offline }
+            }
+          </span>
+        </div>
+        <div class="data-source">{{ dashboardService.dataMode() }}</div>
+      </div>
+    </div>
+
+    <div class="header-center">
+      <!-- AI Platform Chart -->
+      <div class="chart-container">
+        <h3 class="chart-title">AI PLATFORM</h3>
+        <div class="bar-chart">
+          @for (app of dashboardService.appStats(); track trackByAppId($index, app)) {
+            <div class="bar-row">
+              <span class="bar-label">{{ app.displayName }}</span>
+              <div class="bar-track">
+                <div 
+                  class="bar-fill" 
+                  [style.width.%]="(app.callsToday / getMaxAppCalls()) * 100"
+                  [style.background-color]="app.color"
+                  [style.box-shadow]="'0 0 10px ' + app.color">
+                </div>
+              </div>
+              <span class="bar-value">{{ app.callsToday }}</span>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Department Chart -->
+      <div class="chart-container">
+        <h3 class="chart-title">BY DEPARTMENT</h3>
+        <div class="bar-chart">
+          @for (dept of getDepartmentEntries(); track trackByDeptId($index, dept)) {
+            <div class="bar-row">
+              <span class="bar-label">{{ dept.displayName }}</span>
+              <div class="bar-track">
+                <div 
+                  class="bar-fill" 
+                  [style.width.%]="(dept.count / getMaxDeptCalls()) * 100"
+                  [style.background-color]="dept.color"
+                  [style.box-shadow]="'0 0 10px ' + dept.color">
+                </div>
+              </div>
+              <span class="bar-value">{{ dept.count }}</span>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Left Panel - Top Users -->
+    <aside class="left-panel">
+      <h2 class="panel-title">TOP AI USERS TODAY</h2>
+      <div class="users-list">
+        @for (user of dashboardService.topUsers(); track trackByUserName($index, user); let i = $index) {
+          <div class="user-row">
+            <span class="user-rank">#{{ i + 1 }}</span>
+            <div 
+              class="user-avatar" 
+              [style.background-color]="dashboardService.getDepartmentColor(user.department)">
+              {{ dashboardService.getUserInitials(user.userDisplayName) }}
+            </div>
+            <div class="user-info">
+              <span class="user-name">{{ user.userDisplayName }}</span>
+              <div class="user-tokens">
+                <span class="token-in">+{{ formatTokens(user.tokensInToday) }}</span>
+                <span class="token-out">-{{ formatTokens(user.tokensOutToday) }}</span>
+              </div>
+            </div>
+            <span class="user-calls">{{ user.callsToday }}</span>
+          </div>
+        }
+      </div>
+    </aside>
+
+    <!-- Center - Brain Visualization -->
+    <section class="center-panel">
+      <div class="brain-container">
+        <svg viewBox="0 0 700 500" class="brain-svg">
+          <defs>
+            <radialGradient id="brainMask" cx="50%" cy="50%" r="50%">
+              <stop offset="70%" stop-color="white" stop-opacity="1"/>
+              <stop offset="100%" stop-color="white" stop-opacity="0"/>
+            </radialGradient>
+            <filter id="glow">
+              <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+              <feMerge>
+                <feMergeNode in="coloredBlur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+            <filter id="pulseGlow">
+              <feGaussianBlur stdDeviation="8" result="coloredBlur"/>
+              <feMerge>
+                <feMergeNode in="coloredBlur"/>
+                <feMergeNode in="coloredBlur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+            <radialGradient id="pulseGradient" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="40%" stop-color="#2dd4bf"/>
+              <stop offset="100%" stop-color="#0891b2"/>
+            </radialGradient>
+          </defs>
+
+          <!-- Brain Image -->
+          <image 
+            href="assets/brain.png" 
+            x="30" y="10" 
+            width="640" height="480"
+            style="mask: url(#brainMask)"/>
+
+          <!-- Department Glow Regions -->
+          <ellipse 
+            cx="180" cy="200" rx="80" ry="60"
+            [class.glowing]="isBrainGlowing('operations')"
+            class="brain-region operations"
+            fill="#f97316" opacity="0.2"/>
+          <ellipse 
+            cx="320" cy="320" rx="70" ry="50"
+            [class.glowing]="isBrainGlowing('clients')"
+            class="brain-region clients"
+            fill="#3b82f6" opacity="0.2"/>
+          <ellipse 
+            cx="370" cy="140" rx="80" ry="50"
+            [class.glowing]="isBrainGlowing('investment')"
+            class="brain-region investment"
+            fill="#a855f7" opacity="0.2"/>
+          <ellipse 
+            cx="520" cy="220" rx="70" ry="60"
+            [class.glowing]="isBrainGlowing('other')"
+            class="brain-region other"
+            fill="#22c55e" opacity="0.2"/>
+
+          <!-- Department Labels on Brain -->
+          <text x="180" y="205" class="brain-label" fill="#f97316">Operations</text>
+          <text x="320" y="325" class="brain-label" fill="#3b82f6">Clients</text>
+          <text x="370" y="145" class="brain-label" fill="#a855f7">Investment</text>
+          <text x="520" y="225" class="brain-label" fill="#22c55e">Other</text>
+
+          <!-- Pulse Animations -->
+          @for (animEvent of dashboardService.animatingEvents(); track animEvent.event.id) {
+            @if (shouldShowPulse(animEvent)) {
+              <path 
+                [attr.d]="getPulsePath(animEvent)"
+                fill="none"
+                stroke="#44ddff"
+                stroke-width="2"
+                class="pulse-trail"
+                filter="url(#glow)"/>
+              @if (getPulsePosition(animEvent); as pos) {
+                <circle 
+                  [attr.cx]="pos.x" 
+                  [attr.cy]="pos.y" 
+                  r="8"
+                  fill="url(#pulseGradient)"
+                  filter="url(#pulseGlow)"
+                  class="pulse-ball"/>
+                <circle 
+                  [attr.cx]="pos.x" 
+                  [attr.cy]="pos.y" 
+                  r="20"
+                  fill="none"
+                  stroke="#2dd4bf"
+                  stroke-width="2"
+                  opacity="0.5"
+                  class="pulse-halo"/>
+              }
+            }
+          }
+        </svg>
+      </div>
+
+      <!-- Stick People Clusters -->
+      <div class="clusters-container">
+        @for (dept of getDepartmentEntries(); track dept.deptId) {
+          <div class="department-cluster">
+            <div class="cluster-label" [style.color]="dept.color">
+              {{ dept.displayName }} ({{ (dashboardService.uniqueUsersPerDepartment()[dept.deptId] || 0) }})
+            </div>
+            <svg viewBox="0 0 120 80" class="stick-people-svg">
+              @for (i of getStickPeopleCount(dept.deptId); track i) {
+                <g [attr.transform]="'translate(' + getStickPersonPosition(i, getStickPeopleCount(dept.deptId).length).x + ',' + (70 + getStickPersonPosition(i, getStickPeopleCount(dept.deptId).length).y) + ')'"
+                   [class.highlighted]="isUserHighlighted(dept.deptId, i)">
+                  <!-- Head -->
+                  <circle cx="6" cy="0" r="4" [attr.fill]="dept.color"/>
+                  <!-- Body -->
+                  <line x1="6" y1="4" x2="6" y2="12" [attr.stroke]="dept.color" stroke-width="1.5"/>
+                  <!-- Arms -->
+                  <line x1="2" y1="7" x2="10" y2="7" [attr.stroke]="dept.color" stroke-width="1.5"/>
+                  <!-- Legs -->
+                  <line x1="6" y1="12" x2="3" y2="18" [attr.stroke]="dept.color" stroke-width="1.5"/>
+                  <line x1="6" y1="12" x2="9" y2="18" [attr.stroke]="dept.color" stroke-width="1.5"/>
+                </g>
+              }
+            </svg>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Right Panel - Live Events -->
+    <aside class="right-panel">
+      <div class="panel-header">
+        <h2 class="panel-title">LIVE EVENTS</h2>
+        <div class="live-status">
+          <span class="status-dot" [class]="dashboardService.connectionStatus()"></span>
+          <span>{{ dashboardService.connectionStatus() === 'connected' || dashboardService.connectionStatus() === 'mock' ? 'Live' : 'Connecting...' }}</span>
+          <span class="time">{{ currentTime() | date:'HH:mm:ss' }}</span>
+        </div>
+      </div>
+      <div class="events-list">
+        @if (dashboardService.recentEvents().length === 0) {
+          <div class="no-events">Waiting for events...</div>
+        }
+        @for (event of dashboardService.recentEvents(); track trackByEventId($index, event)) {
+          <div class="event-card" [class.new]="isEventNew(event)">
+            <div class="event-header">
+              <span class="event-time">{{ event.timestamp | date:'HH:mm:ss' }}</span>
+              <span class="event-user" [style.color]="dashboardService.getDepartmentColor(event.department)">
+                {{ event.userName }}
+              </span>
+            </div>
+            <div class="event-meta">
+              <span class="app-badge" [style.background-color]="dashboardService.getAppColor(event.appId)">
+                {{ event.appDisplayName }}
+              </span>
+              <span class="model-name">{{ event.model }}</span>
+            </div>
+            <div class="event-details">
+              <div class="detail-item">
+                <span class="detail-label cyan">Tokens In</span>
+                <span class="detail-value">{{ formatTokens(event.tokensIn) }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label purple">Tokens Out</span>
+                <span class="detail-value">{{ formatTokens(event.tokensOut) }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label orange">Duration</span>
+                <span class="detail-value">{{ formatDuration(event.durationMs) }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label green">Dept</span>
+                <span class="detail-value">{{ event.department }}</span>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </aside>
+  </main>
+</div>
